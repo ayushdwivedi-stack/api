@@ -432,15 +432,11 @@ def construct_matching_sub_results_for_dataset(
         how="left",
     )
 
-    # TODO: Revisit this as there may be a more elegant solution.
-    # The following code replaces columns with all NaN values with values of None, to ensure they show up in the final JSON as `null`.
-    # This is needed as the above .agg() seems to turn NaN into None for object-type columns (which have some non-missing values)
-    # but not for columns with all NaN, which end up with a column type of float64. This is a problem because
-    # if the column corresponds to a SessionResponse attribute with an expected str type, then the column values will be converted
-    # to the string "nan" in the response JSON, which we don't want.
-    all_nan_columns = subject_data.columns[subject_data.isna().all()]
-    subject_data[all_nan_columns] = subject_data[all_nan_columns].replace(
-        {np.nan: None}
+    # Replace all missing values (NaN/NA) with None across all columns so they
+    # serialize to `null` in JSON rather than `nan` (which fails Pydantic str
+    # validation in pandas>=3).
+    subject_data = subject_data.astype(object).where(
+        pd.notna(subject_data), None
     )
 
     subject_data = list(subject_data.to_dict("records"))
